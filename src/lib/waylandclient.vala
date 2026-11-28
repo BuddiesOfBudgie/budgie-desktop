@@ -477,14 +477,14 @@ namespace Budgie {
 
 				if (primary_monitor != null) {
 					update_monitor_data();
-					monitor_update_timeout = 0;
 
-					// Emit initialized signal if this is first successful init
-					if (_is_valid) {
+					if (_is_valid) {   // Xfw AND GDK both know the monitor
+						monitor_update_timeout = 0;
 						debug("WaylandClient initialized successfully");
 						initialized();
+						return false;
 					}
-					return false;
+					// Xfw has it but GDK doesn't yet: keep polling
 				}
 
 				if (initialization_attempts >= MAX_INIT_ATTEMPTS) {
