@@ -9,19 +9,6 @@
  * (at your option) any later version.
  */
 
-public struct SnIconPixmap {
-	int width;
-	int height;
-	uint8[] data;
-}
-
-public struct SnToolTip {
-	string icon_name;
-	SnIconPixmap[] icon_data;
-	string title;
-	string markup;
-}
-
 const double TARGET_ICON_SCALE = 2.0 / 3.0;
 
 [DBus (name="org.kde.StatusNotifierItem")]
@@ -32,11 +19,14 @@ internal interface SnItemProperties : Object {
 	public abstract string status {owned get;}
 	public abstract int32 window_id {get;}
 	public abstract string icon_name {owned get;}
-	public abstract SnIconPixmap[] icon_pixmap {owned get;}
+	[DBus (signature="a(iiay)")]
+	public abstract Variant icon_pixmap {owned get;}
 	public abstract string overlay_icon_name {owned get;}
-	public abstract SnIconPixmap[] overlay_icon_pixmap {owned get;}
+	[DBus (signature="a(iiay)")]
+	public abstract Variant overlay_icon_pixmap {owned get;}
 	public abstract string attention_icon_name {owned get;}
-	public abstract SnIconPixmap[] attention_icon_pixmap {owned get;}
+	[DBus (signature="a(iiay)")]
+	public abstract Variant attention_icon_pixmap {owned get;}
 	public abstract string attention_movie_name {owned get;}
 	public abstract string icon_theme_path {owned get;}
 	[DBus (signature="(sa(iiay)ss)")]
@@ -70,6 +60,8 @@ internal class TrayItem : Gtk.EventBox {
 
 	private DBusMenu context_menu;
 
+	private Status status;
+
 	private string? icon_theme_path = null;
 	private Gtk.Image primary_icon;
 	private Gtk.Image overlay_icon;
@@ -82,6 +74,8 @@ internal class TrayItem : Gtk.EventBox {
 
 		this.dbus_name = dbus_name;
 		this.dbus_object_path = dbus_object_path;
+
+		this.status = Status.from_string(dbus_properties.status);
 
 		add_events(Gdk.EventMask.SCROLL_MASK);
 
@@ -114,9 +108,7 @@ internal class TrayItem : Gtk.EventBox {
 		dbus_item.new_icon_theme_path.connect((new_path) => {
 			reset_icon_theme(new_path);
 		});
-		dbus_item.new_status.connect((new_status) => {
-			reset_icon(new_status);
-		});
+		dbus_item.new_status.connect(update_status);
 		dbus_item.new_tool_tip.connect(() => {
 			update_dbus_properties();
 			reset_tooltip();
@@ -133,19 +125,42 @@ internal class TrayItem : Gtk.EventBox {
 		}
 	}
 
-	private void reset_icon(string? status = null) {
-		string? icon_name = null;
+	private void update_status(string new_status) {
+		update_dbus_properties();
+
+		var old_status = this.status;
+		this.status = Status.from_string(new_status);
+
+		// Reset the icon in case the attention level changed
+		if (old_status != this.status) {
+			reset_icon();
+		}
+	}
+
+	private void reset_icon() {
 		SnIconPixmap[] icon_pixmaps = {};
-		if ((status ?? dbus_properties.status) == "NeedsAttention") {
-			icon_name = dbus_properties.attention_icon_name;
-			icon_pixmaps = dbus_properties.attention_icon_pixmap;
-		} else {
-			icon_name = dbus_properties.icon_name;
-			icon_pixmaps = dbus_properties.icon_pixmap;
+		SnIconPixmap[] attention_icon_pixmaps = {};
+		SnIconPixmap[] overlay_icon_pixmaps = {};
+
+		if (dbus_properties.icon_pixmap != null) {
+			icon_pixmaps = get_pixmap_from_variant(dbus_properties.icon_pixmap);
 		}
 
-		update_icon(primary_icon, icon_name, icon_pixmaps, "application-default-icon");
-		update_icon(overlay_icon, dbus_properties.overlay_icon_name, dbus_properties.overlay_icon_pixmap, null);
+		if (dbus_properties.attention_icon_pixmap != null) {
+			attention_icon_pixmaps = get_pixmap_from_variant(dbus_properties.attention_icon_pixmap);
+		}
+
+		if (dbus_properties.overlay_icon_pixmap != null) {
+			overlay_icon_pixmaps = get_pixmap_from_variant(dbus_properties.overlay_icon_pixmap);
+		}
+
+		if (this.status == Status.NEEDSATTENTION) {
+			update_icon(primary_icon, dbus_properties.attention_icon_name, attention_icon_pixmaps, "application-default-icon");
+		} else {
+			update_icon(primary_icon, dbus_properties.icon_name, icon_pixmaps, "application-default-icon");
+		}
+
+		update_icon(overlay_icon, dbus_properties.overlay_icon_name, overlay_icon_pixmaps, null);
 
 		if (target_icon_size > 0) {
 			primary_icon.pixel_size = target_icon_size;
@@ -231,26 +246,23 @@ internal class TrayItem : Gtk.EventBox {
 	}
 
 	private void reset_tooltip() {
-		if (dbus_properties.tool_tip != null) {
-			if (dbus_properties.tool_tip.get_type_string() == "(sa(iiay)ss)") {
-				string title = dbus_properties.tool_tip.get_child_value(2).get_string();
-				string markup = dbus_properties.tool_tip.get_child_value(3).get_string();
-
-				if (markup != "") {
-					set_tooltip_markup(markup);
-				} else {
-					set_tooltip_text(title);
-				}
-
-				return;
-			} else if (dbus_properties.tool_tip.is_of_type(VariantType.STRING)) {
-				// quirk for TeamViewer
-				set_tooltip_text(dbus_properties.tool_tip.get_string());
-				return;
-			}
+		if (dbus_properties.tool_tip == null) {
+			set_tooltip_text(null);
+			return;
 		}
 
-		set_tooltip_text(null);
+		var tooltip = get_tooltip_from_variant(dbus_properties.tool_tip);
+
+		if (tooltip == null) {
+			set_tooltip_text(null);
+			return;
+		}
+
+		if (tooltip.markup != "") {
+			set_tooltip_markup(tooltip.markup);
+		} else {
+			set_tooltip_text(tooltip.title);
+		}
 	}
 
 	public override bool button_release_event(Gdk.EventButton event) {
