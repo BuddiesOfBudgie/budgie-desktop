@@ -21,6 +21,7 @@ applet_tray_resources = gnome.compile_resources(
 )
 
 applet_tray_sources = [
+    'DBusItemTypes.vala',
     'DBusMenu.vala',
     'DBusMenuNode.vala',
     'TrayApplet.vala',
