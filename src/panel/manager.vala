@@ -184,6 +184,8 @@ namespace Budgie {
 
 		private bool panels_summoned = false;
 
+		private bool awaiting_monitors = false; // do_setup found no monitors and deferred loading panels
+
 		public void activate_action(int action) {
 			unowned string? uuid = null;
 			unowned Budgie.Panel? panel = null;
@@ -723,6 +725,11 @@ namespace Budgie {
 				/* Re-take the position */
 				primary.slots |= panel.position;
 			}
+
+			if (awaiting_monitors) {
+				awaiting_monitors = false;
+				finish_setup();
+			}
 		}
 
 		private void on_bus_acquired(DBusConnection conn) {
@@ -873,6 +880,19 @@ namespace Budgie {
 			/* Some applets might want raven */
 			raven.setup_dbus();
 
+			if (screens.size() == 0) {
+				warning("No monitors at startup, waiting for one before loading panels");
+				awaiting_monitors = true;
+				return;
+			}
+
+			finish_setup();
+		}
+
+		/**
+		* Load the panels and register with the session once a monitor exists
+		*/
+		void finish_setup() {
 			if (!load_panels()) {
 				debug("Creating default panel layout");
 
@@ -1237,6 +1257,10 @@ namespace Budgie {
 			string? key = null;
 			Budgie.Panel? val = null;
 			Screen? area = screens.lookup(primary_monitor);
+			if (area == null) {
+				return;
+			}
+
 			var iter = HashTableIter<string,Budgie.Panel?>(panels);
 
 			// First loop, edges that conflict with Raven
