@@ -210,8 +210,8 @@ namespace Budgie {
 		private void on_focus_out() {
 			string focus_mode = wm_settings.get_string("window-focus-mode");
 			if (focus_mode == "click") {
-				debug("hiding due to focus_out_event (click mode)");
-				hide();
+				cancel_focus_hide();
+				schedule_focus_hide(true);
 			}
 		}
 
@@ -222,17 +222,18 @@ namespace Budgie {
 			// Only schedule dialog hiding if the pointer actually visited the dialog.
 			if (!pointer_entered) return;
 
-			schedule_focus_hide();
+			schedule_focus_hide(false);
 		}
 
-		private void schedule_focus_hide() {
+		private void schedule_focus_hide(bool instant) {
 			cancel_focus_hide();
-			focus_hide_timeout = Timeout.add(400, () => {
-				focus_hide_timeout = 0;
-				debug("hiding due to pointer leaving dialog");
-				hide();
-				return Source.REMOVE;
-			});
+			focus_hide_timeout = instant ? Idle.add(reset_and_hide) : Timeout.add(400, reset_and_hide);
+		}
+
+		private bool reset_and_hide() {
+			focus_hide_timeout = 0;
+			hide();
+			return Source.REMOVE;
 		}
 
 		private void cancel_focus_hide() {
