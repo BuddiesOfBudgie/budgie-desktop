@@ -154,23 +154,28 @@ namespace Budgie {
 		/**
 		* Move the OSD into the correct position
 		*/
-		public void move_osd() {
+		public bool move_osd() {
 			var wayland_client = new WaylandClient();
 
 			if (!wayland_client.is_initialised()) {
-				warning("Cannot move OSD: WaylandClient not initialized");
-				return;
+				warning("Wayland client not yet initialised, skipping move of the OSD");
+				return false;
 			}
+
+			bool moved = false;
 
 			wayland_client.with_valid_monitor(() => {
 				var monitor = wayland_client.gdk_monitor;
 				if (monitor != null) {
 					GtkLayerShell.set_monitor(this, monitor);
+					moved = true;
 				} else {
 					warning("Failed to get valid monitor for OSD");
 				}
 				return true;
 			});
+
+			return moved;
 		}
 	}
 
@@ -294,8 +299,11 @@ namespace Budgie {
 				expire_timeout = 0;
 			}
 
+			if (!osd_window.move_osd()) {
+				return;
+			};
+
 			osd_window.show();
-			osd_window.move_osd();
 
 			expire_timeout = Timeout.add(timeout_length, this.osd_expire);
 		}
