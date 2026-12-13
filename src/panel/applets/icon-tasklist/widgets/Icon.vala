@@ -206,19 +206,10 @@ public class Icon : Gtk.Image {
 		if (window == null) {
 			return Gdk.EVENT_STOP;
 		}
-		/* Create a compatible buffer */
-		var buffer = window.create_similar_image_surface(Cairo.Format.ARGB32,
-														 alloc.width,
-														 alloc.height,
-														 1);
-		var cr2 = new Cairo.Context(buffer);
-		base.draw(cr2);
-
-		/* Always start from 0 because the surface is correctly aligned */
+		/* Offset the drawing */
 		int x = 0;
 		int y = 0;
 
-		/* Offset the drawing */
 		if (this.panel_position == Budgie.PanelPosition.LEFT) {
 			x += (int)bounce_amount;
 			y += (int)attention_amount;
@@ -234,8 +225,10 @@ public class Icon : Gtk.Image {
 		}
 
 		/* Render with our own offsets now */
-		cr.set_source_surface(buffer, x, y);
-		cr.paint();
+		cr.save();
+		cr.translate(x, y);
+		base.draw(cr);
+		cr.restore();
 
 		return true;
 	}
