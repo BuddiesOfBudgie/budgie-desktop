@@ -103,6 +103,11 @@ public class IconTasklistApplet : Budgie.Applet {
 		/* Now hook up settings */
 		this.settings.changed.connect(this.on_settings_changed);
 
+		/* Reload icons when the desktop icon theme changes */
+		Gtk.Settings.get_default().notify["gtk-icon-theme-name"].connect(() => {
+			this.update_buttons();
+		});
+
 		Idle.add(() => {
 			this.rebuild_items();
 			return false;
