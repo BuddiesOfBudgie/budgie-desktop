@@ -45,6 +45,8 @@ namespace Budgie {
 		// through get_actions()
 		private ApplicationAction[] actions;
 
+		private DesktopAppInfo app_info;
+
 		/**
 		* Emitted when the application is launched.
 		*
@@ -65,6 +67,7 @@ namespace Budgie {
 		* Create a new application from a `DesktopAppInfo`.
 		*/
 		public Application(DesktopAppInfo app_info) {
+			this.app_info = app_info;
 			this.name = app_info.get_display_name();
 			this.description = app_info.get_description() ?? name;
 			this.exec = app_info.get_commandline();
@@ -126,9 +129,11 @@ namespace Budgie {
 			return parsed;
 		}
 
-		public AppLaunchContext create_launch_context() {
-			// Create a launch context and try to apply a GPU profile
-			var context = new AppLaunchContext();
+		/**
+		* Create a launch context carrying the activation token and this application's GPU profile.
+		*/
+		public AppLaunchContext create_launch_context(string? activation_token = null) {
+			var context = new LaunchContext(activation_token);
 
 			// Hook up our signals for rebroadcast
 			context.launched.connect((info, data) => {
@@ -144,27 +149,35 @@ namespace Budgie {
 			return context;
 		}
 
+		/**
+		* Launch this application through budgie-daemon's launcher service.
+		*
+		* Returns `true` if the service launched it, otherwise `false`.
+		*/
 		public bool launch() {
-			var context = create_launch_context();
-			return launch_with_context(context);
+			return LauncherClient.launch_desktop(this.desktop_path ?? this.desktop_id);
 		}
 
 		/**
-		* Launch this application.
+		* Launch this application in this process, opening uris with it.
 		*
 		* Returns `true` if the application launched successfully,
 		* otherwise `false`.
 		*/
-		public bool launch_with_context(AppLaunchContext context) {
+		public bool launch_with_context(AppLaunchContext context, string[] uris = {}) {
 			try {
-				var info = new DesktopAppInfo(this.desktop_id);
-				var cmd  = info.get_commandline();
+				var cmd = this.app_info.get_commandline();
 
 				string[] parsed_args;
 				GLib.Shell.parse_argv(cmd, out parsed_args);
 
 				if (parsed_args.length == 0 || parsed_args[0] != "pkexec") {
-					new DesktopAppInfo(this.desktop_id).launch(null, context);
+					var uri_list = new List<string>();
+					foreach (unowned string uri in uris) {
+						uri_list.append(uri);
+					}
+
+					this.app_info.launch_uris(uri_list, context);
 					return true;
 				}
 
@@ -206,7 +219,7 @@ namespace Budgie {
 				}
 
 				// spawn asyncronously the re-made commandline
-				string[] envv = GLib.Environ.get();
+				string[] envv = context.get_environment();
 				Pid child_pid;
 
 				GLib.Process.spawn_async(
@@ -231,19 +244,17 @@ namespace Budgie {
 		}
 
 		/**
-		* Launch this application with the given action.
+		* Launch this application with the given action through budgie-daemon's launcher service.
 		*/
 		public void launch_action(string action) {
-			var context = create_launch_context();
-
-			launch_action_with_context(action, context);
+			LauncherClient.launch_action(this.desktop_path ?? this.desktop_id, action);
 		}
 
 		/**
-		* Launch this application with the given action and launch context.
+		* Launch this application with the given action and launch context, in this process.
 		*/
 		public void launch_action_with_context(string action, AppLaunchContext context) {
-			new DesktopAppInfo(this.desktop_id).launch_action(action, context);
+			this.app_info.launch_action(action, context);
 		}
 	}
 }

@@ -338,17 +338,6 @@ public class SoundIndicator : Gtk.Bin {
 
 	void open_sound_settings() {
 		popover.hide();
-
-		var app_info = new DesktopAppInfo("budgie-sound-panel.desktop");
-
-		if (app_info == null) {
-			return;
-		}
-
-		try {
-			app_info.launch(null, null);
-		} catch (Error e) {
-			message("Unable to launch budgie-sound-panel.desktop: %s", e.message);
-		}
+		Budgie.LauncherClient.launch_desktop("budgie-sound-panel.desktop");
 	}
 }

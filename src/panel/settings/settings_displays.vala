@@ -101,14 +101,7 @@ namespace Budgie {
 		}
 
 		private void on_configure_displays_clicked() {
-			try {
-				var app_info = new DesktopAppInfo(WDISPLAYS);
-				if (app_info != null) {
-					app_info.launch(null, null);
-				}
-			} catch (Error e) {
-				warning("Failed to launch wdisplays: %s", e.message);
-			}
+			LauncherClient.launch_desktop(WDISPLAYS);
 		}
 
 		private void update_visibility() {

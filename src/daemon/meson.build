@@ -45,6 +45,7 @@ daemon_sources = [
     'manager.vala',
     'nightlight.vala',
     'keyboard-layout.vala',
+    'launcher.vala',
     'osd.vala',
     'settings.vala',
     'screenlock.vala',
@@ -133,6 +134,27 @@ budgie_brightness_helper = executable(
     install_dir: bindir,
 )
 
+# Default application launcher executable
+budgie_launch = executable(
+    'budgie-launch',
+    sources: [
+        launcher_dbus_sources,
+        'launch.vala',
+    ],
+    dependencies: [
+        dep_giounix,
+        dep_glib,
+        link_libconfig,
+    ],
+    vala_args: [
+        '--vapidir', dir_libconfig,
+        '--pkg', 'budgie-config',
+        '--pkg', 'posix',
+    ],
+    install: true,
+    install_dir: bindir,
+)
+
 install_data('gammastep.config',
     install_dir: join_paths(datadir, 'budgie-desktop')
 )
@@ -149,3 +171,4 @@ install_data(
 )
 
 budgie_pot_targets += budgie_brightness_helper
+budgie_pot_targets += budgie_launch

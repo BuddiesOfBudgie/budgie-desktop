@@ -102,19 +102,7 @@ public class OverlayMenus : Revealer {
 			return;
 		}
 
-		Gdk.AppLaunchContext launch_context = (Display.get_default()).get_app_launch_context(); // Get the app launch context for the default display
-		launch_context.set_screen(Screen.get_default()); // Set the screen
-		launch_context.set_timestamp(CURRENT_TIME);
-
-		DesktopAppInfo? appinfo = (DesktopAppInfo) AppInfo.get_default_for_type("inode/directory", true); // Ensure we using something which can handle inode/directory
-		List<string> files = new List<string>();
-		files.append("file://"+path);
-
-		try {
-			appinfo.launch_uris(files, launch_context);
-		} catch (Error e) {
-			warning("Failed to open %s: %s", path, e.message);
-		}
+		Budgie.LauncherClient.launch_default_for_type("inode/directory", { File.new_for_path(path).get_uri() });
 	}
 
 	/**

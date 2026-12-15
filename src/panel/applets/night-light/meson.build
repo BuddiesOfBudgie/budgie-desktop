@@ -42,6 +42,7 @@ applet_nightlight_deps = [
     dep_gtk3,
     dep_peas,
     link_libpanelplugin,
+    link_libbudgieprivate,
 ]
 
 budgie_pot_targets += shared_library(

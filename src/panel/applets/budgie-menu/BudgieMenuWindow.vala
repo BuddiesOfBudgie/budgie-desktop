@@ -262,14 +262,7 @@ public class BudgieMenuWindow : Gtk.Window {
 	* open_desktop_entry will open the specified desktop entry
 	*/
 	public void open_desktop_entry(string name) {
-		try {
-			var info = new DesktopAppInfo(name);
-			if (info != null) {
-				info.launch(null, null);
-			}
-		} catch (Error e) {
-			warning("Unable to launch %s: %s", name, e.message);
-		}
+		Budgie.LauncherClient.launch_desktop(name);
 	}
 
 	/**
