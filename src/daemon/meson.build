@@ -124,6 +124,7 @@ budgie_brightness_helper = executable(
     dependencies: [
         dep_giounix,
         dep_glib,
+        meson.get_compiler('c').find_library('m', required: false),
     ],
     vala_args: [
         '--pkg', 'posix',

@@ -165,9 +165,27 @@ namespace Budgie {
 				return false;
 			}
 
-			int clamped = percent.clamp(0, 100);
-			uint32 value = (uint32)((clamped * util.max_brightness) / 100);
-			return set_brightness(value);
+			return set_brightness((uint32) percent_to_brightness(percent.clamp(0, 100)));
+		}
+
+		/**
+		 * Convert a percentage of max_brightness to a brightness value.
+		 *
+		 * Rounds to the nearest level because some backlights expose very few levels
+		 * (max_brightness 7 is ~14% per level), so a fractional level is common.
+		 */
+		private int percent_to_brightness(int percent) {
+			return (int) Math.round(percent * util.max_brightness / 100.0);
+		}
+
+		/**
+		 * Brightness change for a percentage step, at least one level.
+		 *
+		 * On backlights with few levels the step can be under one level (5% of 7 is 0.35),
+		 * which rounds to 0 and would leave --up and --down stuck at the current level.
+		 */
+		private int brightness_step(int step_percent) {
+			return int.max(1, percent_to_brightness(step_percent));
 		}
 
 		// display the current brightness level (if its actually available)
@@ -193,9 +211,8 @@ namespace Budgie {
 				return false;
 			}
 
-			int current_percent = (util.current_brightness * 100) / util.max_brightness;
-			int new_percent = (current_percent + step_percent).clamp(0, 100);
-			return set_brightness_percent(new_percent);
+			int value = (util.current_brightness + brightness_step(step_percent)).clamp(0, util.max_brightness);
+			return set_brightness((uint32) value);
 		}
 
 		public bool decrease_brightness(int step_percent) {
@@ -204,9 +221,8 @@ namespace Budgie {
 				return false;
 			}
 
-			int current_percent = (util.current_brightness * 100) / util.max_brightness;
-			int new_percent = (current_percent - step_percent).clamp(0, 100);
-			return set_brightness_percent(new_percent);
+			int value = (util.current_brightness - brightness_step(step_percent)).clamp(0, util.max_brightness);
+			return set_brightness((uint32) value);
 		}
 
 		public static int main(string[] args) {
