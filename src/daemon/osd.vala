@@ -187,6 +187,7 @@ namespace Budgie {
 	public class OSDManager {
 		private OSD? osd_window = null;
 		private uint32 expire_timeout = 0;
+		private Settings osd_settings;
 
 		// Signal to notify when OSD service is ready
 		public signal void ready();
@@ -196,6 +197,7 @@ namespace Budgie {
 		[DBus (visible=false)]
 		public OSDManager() {
 			osd_window = new OSD();
+			osd_settings = new Settings("org.buddiesofbudgie.budgie-daemon");
 		}
 
 		/**
@@ -245,6 +247,10 @@ namespace Budgie {
 		* monitor: int32 The monitor to display the OSD on (currently ignored)
 		*/
 		public void Show(HashTable<string,Variant> params) throws DBusError, IOError {
+			if (!osd_settings.get_boolean("show-osd")) {
+				return;
+			}
+
 			string? icon_name = null;
 			string? label = null;
 
