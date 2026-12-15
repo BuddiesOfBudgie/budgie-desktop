@@ -103,6 +103,32 @@ public class IconTasklistApplet : Budgie.Applet {
 		/* Now hook up settings */
 		this.settings.changed.connect(this.on_settings_changed);
 
+		/* Reload icons when the desktop icon theme changes */
+		Gtk.Settings.get_default().notify["gtk-icon-theme-name"].connect(() => {
+			this.update_buttons();
+		});
+
+		/*
+		 * Reload icons when icon theme resources change. GtkIconTheme
+		 * emits "changed" both when the theme name changes and when
+		 * theme resources are (re)loaded, which covers changes that
+		 * land without a GtkSettings notify, e.g. the icon theme
+		 * becoming available only after the panel has already loaded
+		 * its icons at startup.
+		 */
+		Gtk.IconTheme.get_default().changed.connect(() => {
+			/*
+			 * Defer to idle: "changed" can fire while buttons are
+			 * still being added to the layout at startup, and
+			 * update_buttons() assumes every button already has a
+			 * parent wrapper.
+			 */
+			Idle.add(() => {
+				this.update_buttons();
+				return false;
+			});
+		});
+
 		Idle.add(() => {
 			this.rebuild_items();
 			return false;
