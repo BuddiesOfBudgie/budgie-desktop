@@ -46,6 +46,7 @@ namespace Budgie {
 				"--pipe", // systemd-run picks --pipe instead when stdio is not a terminal
 				"--quiet", // drop the "press ^] three times" banner and the runtime summary
 				"--same-dir", // run in this directory, not $HOME
+				"--collect", // unload the unit when the command fails too, systemd keeps failed units until reset-failed
 				"--unit=" + service_name(argv[0]), // app-budgie-<executable>@<random>.service, see service_name
 			};
 
