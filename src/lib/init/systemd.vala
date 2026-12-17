@@ -123,10 +123,10 @@ namespace Budgie {
 			}
 
 			// if the app_id has a .desktop at the end, slice it off since the spec wants a bare app id
-			// we're using a slice instead of .replace since we don't want to risk messing up any rev-dns app names that may
+			// we're using a substring instead of .replace since we don't want to risk messing up any rev-dns app names that may
 			// contain .desktop in it
 			if (app_id.has_suffix(".desktop")) {
-				app_id = app_id[0:app_id.length - ".desktop".length];
+				app_id = app_id.substring(0, app_id.length - ".desktop".length);
 			}
 
 			return "app-budgie-%s-%d.scope".printf(escape_app_id(app_id), pid);
