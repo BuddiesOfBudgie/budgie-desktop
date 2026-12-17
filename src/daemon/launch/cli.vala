@@ -12,9 +12,10 @@
 /**
 * budgie-launch
 *
-* Runs a command line in this terminal, or asks budgie-daemon's launcher service to
-* launch a command line, an application by desktop ID or file, or the default
-* application for a URI scheme or content type, in the running graphical session.
+* Asks budgie-daemon's launcher service to launch a command line, an application by
+* desktop ID or file, or the default application for a URI scheme or content type, in
+* the running graphical session. With --attach, runs the command line under the init
+* system, attached to this terminal.
 */
 
 namespace Budgie {
@@ -24,13 +25,13 @@ namespace Budgie {
 		private static string? uri_scheme = null;
 		private static string? content_type = null;
 		private static string? command = null;
-		private static bool detach = false;
+		private static bool attach = false;
 
 		private const OptionEntry[] OPTIONS = {
 			{ "command", 'c', OptionFlags.NONE, OptionArg.STRING, ref command,
 			N_("Run this command line, e.g. \"kwrite notes.txt\""), N_("COMMAND") },
-			{ "detach", 0, OptionFlags.NONE, OptionArg.NONE, ref detach,
-			N_("With --command, launch it in the session and return instead of running it in this terminal"), null },
+			{ "attach", 0, OptionFlags.NONE, OptionArg.NONE, ref attach,
+			N_("With --command, run it attached to this terminal and wait for it to exit"), null },
 			{ "desktop", 'd', OptionFlags.NONE, OptionArg.STRING, ref desktop,
 			N_("Launch the application with this desktop ID or .desktop file path"), N_("DESKTOP") },
 			{ "action", 'a', OptionFlags.NONE, OptionArg.STRING, ref action,
@@ -47,14 +48,15 @@ namespace Budgie {
 		 */
 		private static void request_launch() throws Error {
 			LauncherDBus launcher = Bus.get_proxy_sync(BusType.SESSION, LAUNCHER_DBUS_NAME, LAUNCHER_DBUS_PATH);
-			var platform_data = new HashTable<string, Variant>(str_hash, str_equal);
+			var platform_data = new HashTable<string, Variant>(str_hash, str_equal); // no activation token, a terminal has no window to pass focus from
 
 			if (command != null) {
+				platform_data.insert("working-directory", Environment.get_current_dir()); // relative paths in the command are relative to where it was typed
 				launcher.launch_command(command, platform_data);
 				return;
 			}
 
-			if (desktop != null && action != null) {
+			if (desktop != null && action != null) { // checked before plain --desktop so the action is not dropped
 				launcher.launch_action(desktop, action, platform_data);
 				return;
 			}
@@ -69,65 +71,31 @@ namespace Budgie {
 				return;
 			}
 
-			launcher.launch_default_for_type(content_type, {}, platform_data);
+			launcher.launch_default_for_type(content_type, {}, platform_data); // main allows exactly one option, so this is --content-type
 		}
 
 		/**
-		 * Fill in variables this process lacks, e.g. WAYLAND_DISPLAY over SSH, from the
-		 * graphical session's environment held by the systemd user manager.
+		 * Replace this process with the command, run under the init system, attached to this
+		 * terminal so it keeps input, signals and exit status.
 		 */
-		private static void import_session_environment() {
-			Variant? session_env = null;
-
-			try {
-				var manager = new DBusProxy.for_bus_sync(
-					BusType.SESSION,
-					DBusProxyFlags.DO_NOT_CONNECT_SIGNALS,
-					null,
-					"org.freedesktop.systemd1",
-					"/org/freedesktop/systemd1",
-					"org.freedesktop.systemd1.Manager"
-				);
-				session_env = manager.get_cached_property("Environment");
-			} catch (Error e) {
-				warning("Unable to read the session environment: %s", e.message);
-				return;
-			}
-
-			if (session_env == null) {
-				return;
-			}
-
-			foreach (string entry in session_env.get_strv()) {
-				int separator = entry.index_of_char('=');
-				if (separator <= 0) {
-					continue;
-				}
-
-				Environment.set_variable(entry.substring(0, separator), entry.substring(separator + 1), false);
-			}
-		}
-
-		/**
-		 * Replace this process with the command so it keeps the terminal, signals and exit status.
-		 */
-		private static int exec_command(string command_line) {
+		private static int run_attached(string command_line) {
 			string[] argv;
 
 			try {
-				Shell.parse_argv(command_line, out argv);
+				Shell.parse_argv(command_line, out argv); // split like a shell, honoring quotes
 			} catch (ShellError e) {
 				printerr(_("Error: %s\n"), e.message);
 				return 1;
 			}
 
-			Posix.execvp(argv[0], argv);
-			printerr(_("Error: Failed to run %s: %s\n"), argv[0], Posix.strerror(Posix.errno));
+			argv = Init.get_default().wrap_command(argv); // e.g. prefix systemd-run and its options
+			Posix.execvp(argv[0], argv); // keep this process's terminal, signals and exit status
+			printerr(_("Error: Failed to run %s: %s\n"), argv[0], Posix.strerror(Posix.errno)); // only reached when the exec failed
 			return 1;
 		}
 
 		public static int main(string[] args) {
-			Intl.setlocale(LocaleCategory.ALL, "");
+			Intl.setlocale(LocaleCategory.ALL, ""); // translate --help and error output
 			Intl.bindtextdomain(Budgie.GETTEXT_PACKAGE, Budgie.LOCALEDIR);
 			Intl.bind_textdomain_codeset(Budgie.GETTEXT_PACKAGE, "UTF-8");
 			Intl.textdomain(Budgie.GETTEXT_PACKAGE);
@@ -141,7 +109,7 @@ namespace Budgie {
 				return 1;
 			}
 
-			int given = 0;
+			int given = 0; // the launch kinds are mutually exclusive
 			if (desktop != null) given++;
 			if (uri_scheme != null) given++;
 			if (content_type != null) given++;
@@ -158,20 +126,19 @@ namespace Budgie {
 				return 1;
 			}
 
-			if (detach && command == null) {
-				printerr(_("Error: --detach only applies to --command\n"));
+			if (attach && command == null) {
+				printerr(_("Error: --attach only applies to --command\n"));
 				return 1;
 			}
 
-			if (command != null && !detach) {
-				import_session_environment();
-				return exec_command(command);
+			if (attach) { // the daemon cannot attach to this terminal, so run it here
+				return run_attached(command);
 			}
 
 			try {
 				request_launch();
 			} catch (Error e) {
-				DBusError.strip_remote_error(e);
+				DBusError.strip_remote_error(e); // drop the GDBus.Error:<name>: prefix
 				printerr(_("Error: %s\n"), e.message);
 				return 1;
 			}

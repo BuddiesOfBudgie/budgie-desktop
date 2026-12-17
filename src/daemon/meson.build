@@ -45,7 +45,7 @@ daemon_sources = [
     'manager.vala',
     'nightlight.vala',
     'keyboard-layout.vala',
-    'launcher.vala',
+    'launch/launcher.vala',
     'osd.vala',
     'settings.vala',
     'screenlock.vala',
@@ -138,8 +138,9 @@ budgie_brightness_helper = executable(
 budgie_launch = executable(
     'budgie-launch',
     sources: [
+        init_sources,
         launcher_dbus_sources,
-        'launch.vala',
+        'launch/cli.vala',
     ],
     dependencies: [
         dep_giounix,

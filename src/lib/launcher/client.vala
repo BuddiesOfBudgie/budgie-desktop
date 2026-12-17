@@ -21,7 +21,7 @@ namespace Budgie {
 		 * The launcher service proxy, connected on first use.
 		 */
 		private static LauncherDBus get_proxy() throws IOError {
-			if (proxy == null) {
+			if (proxy == null) { // connect once and reuse it for every launch
 				proxy = Bus.get_proxy_sync<LauncherDBus>(BusType.SESSION, LAUNCHER_DBUS_NAME, LAUNCHER_DBUS_PATH);
 			}
 
@@ -33,16 +33,16 @@ namespace Budgie {
 		 */
 		private static HashTable<string, Variant> platform_data(AppInfo? info) {
 			var data = new HashTable<string, Variant>(str_hash, str_equal);
-			if (info == null) {
+			if (info == null) { // the service still launches, just without focus handoff
 				return data;
 			}
 
 			var display = Gdk.Display.get_default();
-			if (display == null) {
+			if (display == null) { // no display to request a token from
 				return data;
 			}
 
-			string? token = display.get_app_launch_context().get_startup_notify_id(info, null);
+			string? token = display.get_app_launch_context().get_startup_notify_id(info, null); // requests an xdg-activation token from the compositor
 			if (token != null) {
 				data.insert("activation-token", token);
 			}
@@ -93,7 +93,7 @@ namespace Budgie {
 		 * Launch the default application for a content type, opening uris with it.
 		 */
 		public static bool launch_default_for_type(string content_type, string[] uris = {}) {
-			AppInfo? info = AppInfo.get_default_for_type(content_type, uris.length > 0);
+			AppInfo? info = AppInfo.get_default_for_type(content_type, uris.length > 0); // resolve the app here too, for its activation token
 
 			try {
 				get_proxy().launch_default_for_type(content_type, uris, platform_data(info));
@@ -111,9 +111,9 @@ namespace Budgie {
 			AppInfo? info = null;
 			if (uris.length > 0) {
 				try {
-					info = File.new_for_uri(uris[0]).query_default_handler();
+					info = File.new_for_uri(uris[0]).query_default_handler(); // resolve the handler here too, for its activation token
 				} catch (Error e) {
-					debug("No default handler for %s: %s", uris[0], e.message);
+					debug("No default handler for %s: %s", uris[0], e.message); // the service reports the missing handler
 				}
 			}
 
@@ -132,7 +132,7 @@ namespace Budgie {
 		public static bool launch_command(string command_line) {
 			AppInfo? info = null;
 			try {
-				info = AppInfo.create_from_commandline(command_line, null, AppInfoCreateFlags.NONE);
+				info = AppInfo.create_from_commandline(command_line, null, AppInfoCreateFlags.NONE); // an AppInfo to request the activation token for
 			} catch (Error e) {
 				warning("Unable to run %s: %s", command_line, e.message);
 				return false;

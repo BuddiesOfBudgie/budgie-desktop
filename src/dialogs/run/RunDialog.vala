@@ -393,7 +393,7 @@ namespace Budgie {
 				return;
 			}
 
-			if (!app.dbus_activatable) {
+			if (!app.dbus_activatable) { // no bus name to wait for, the launch is done
 				this.application.quit();
 				return;
 			}

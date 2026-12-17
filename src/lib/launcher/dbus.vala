@@ -37,7 +37,8 @@ namespace Budgie {
 	/**
 	 * Client side of the launcher service budgie-daemon exposes on the session bus.
 	 *
-	 * platform_data may carry an "activation-token" string for the launched app.
+	 * platform_data may carry an "activation-token" string for the launched app, and for
+	 * launch_command a "working-directory" absolute path to run the command line in.
 	 */
 	[DBus (name = "org.buddiesofbudgie.Launcher")]
 	public interface LauncherDBus : Object {

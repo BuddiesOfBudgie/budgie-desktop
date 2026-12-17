@@ -155,7 +155,7 @@ namespace Budgie {
 		* Returns `true` if the service launched it, otherwise `false`.
 		*/
 		public bool launch() {
-			return LauncherClient.launch_desktop(this.desktop_path ?? this.desktop_id);
+			return LauncherClient.launch_desktop(this.desktop_path ?? this.desktop_id); // the path also finds desktop files outside the data dirs
 		}
 
 		/**
@@ -209,13 +209,21 @@ namespace Budgie {
 				if (wayland_display != null && wayland_display.length > 0) {
 					argv += "WAYLAND_DISPLAY=%s".printf(wayland_display);
 				}
+
 				if (xdg_runtime_dir != null && xdg_runtime_dir.length > 0) {
 					argv += "XDG_RUNTIME_DIR=%s".printf(xdg_runtime_dir);
 				}
 
-				// Append original executable + its arguments
+				var budgie_context = context as LaunchContext;
+				if (budgie_context != null && budgie_context.activation_token != null) { // pkexec strips it from the environment too, so the window can take focus
+					argv += "XDG_ACTIVATION_TOKEN=%s".printf(budgie_context.activation_token);
+				}
+
+				// Append original executable + its arguments, with field codes expanded
 				for (int orig = pkexec_options; orig < parsed_args.length; orig++) {
-					argv += parsed_args[orig];
+					foreach (unowned string arg in expand_field_code(parsed_args[orig], uris)) {
+						argv += arg;
+					}
 				}
 
 				// spawn asyncronously the re-made commandline
@@ -244,10 +252,49 @@ namespace Budgie {
 		}
 
 		/**
+		* The arguments an Exec argument expands to, for the pkexec path that spawns without GIO.
+		*
+		* %f and %u take the first of uris, %F and %U all of them, and the other field codes
+		* are dropped. Field codes: https://specifications.freedesktop.org/desktop-entry-spec/latest/exec-variables.html
+		*/
+		private static string[] expand_field_code(string arg, string[] uris) {
+			switch (arg) {
+				case "%u":
+					return uris.length > 0 ? new string[] { uris[0] } : new string[] {};
+				case "%U":
+					return uris;
+				case "%f":
+					return uris.length > 0 ? new string[] { uri_to_path(uris[0]) } : new string[] {};
+				case "%F":
+					string[] paths = {};
+					foreach (unowned string uri in uris) {
+						paths += uri_to_path(uri);
+					}
+
+					return paths;
+				default:
+					break;
+			}
+
+			if (arg.length == 2 && arg[0] == '%' && arg[1] != '%') { // %i, %c, %k and deprecated codes carry nothing pkexec can pass on
+				return {};
+			}
+
+			return { arg.replace("%%", "%") }; // "%%" is an escaped literal "%"
+		}
+
+		/**
+		* The local path for a file URI, or the URI itself when it has no local path.
+		*/
+		private static string uri_to_path(string uri) {
+			return File.new_for_uri(uri).get_path() ?? uri;
+		}
+
+		/**
 		* Launch this application with the given action through budgie-daemon's launcher service.
 		*/
 		public void launch_action(string action) {
-			LauncherClient.launch_action(this.desktop_path ?? this.desktop_id, action);
+			LauncherClient.launch_action(this.desktop_path ?? this.desktop_id, action); // the path also finds desktop files outside the data dirs
 		}
 
 		/**

@@ -22,8 +22,15 @@ link_libbudgiempris = declare_dependency(
 
 # Also compiled into budgie-launch, which talks to the launcher service without libbudgieprivate
 launcher_dbus_sources = files('launcher/dbus.vala')
+init_sources = files(
+    'init/init.vala',
+    'init/init-system.vala',
+    'init/noop.vala',
+    'init/systemd.vala',
+)
 
 libbudgieprivate_sources = [
+    init_sources,
     launcher_dbus_sources,
     'animation.vala',
     'application.vala',
