@@ -46,6 +46,7 @@ applet_status_deps = [
     dep_peas,
     dep_accountsservice,
     link_libpanelplugin,
+    link_libbudgieprivate,
     dependency('upower-glib', version: '>= 0.99.14'),
     gvc.get_variable('libgvc_dep'),
     meson.get_compiler('c').find_library('m', required: false),

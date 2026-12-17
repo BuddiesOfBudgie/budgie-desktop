@@ -53,6 +53,9 @@ screenshot_deps = [
     dep_gst,
     link_libconfig,
     link_libbudgiewayland,
+    dep_giounix,
+    libpanelplugin_vapi,
+    link_libbudgieprivate,
 ]
 
 # Need absolute path to gresource

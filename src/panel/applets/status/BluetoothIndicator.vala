@@ -203,22 +203,15 @@ public class BluetoothIndicator : Bin {
 			"io.github.ebonjaeger.bluejay.desktop",
 			"blueman-manager.desktop",
 		};
-		DesktopAppInfo? app_info = null;
 
 		foreach (string app_id in app_ids) {
-			app_info = new DesktopAppInfo(app_id);
-			if (app_info != null) {
-				try {
-					app_info.launch(null, null);
-					break;
-				} catch (Error e) {
-					warning("Unable to launch %s: %s", app_id, e.message);
-				}
+			if (new DesktopAppInfo(app_id) == null) {
+				continue;
 			}
-		}
 
-		if (app_info == null) {
-			return;
+			if (Budgie.LauncherClient.launch_desktop(app_id)) {
+				return;
+			}
 		}
 	}
 

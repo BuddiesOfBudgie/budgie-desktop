@@ -45,6 +45,8 @@ namespace Budgie {
 		// through get_actions()
 		private ApplicationAction[] actions;
 
+		private DesktopAppInfo app_info;
+
 		/**
 		* Emitted when the application is launched.
 		*
@@ -65,6 +67,7 @@ namespace Budgie {
 		* Create a new application from a `DesktopAppInfo`.
 		*/
 		public Application(DesktopAppInfo app_info) {
+			this.app_info = app_info;
 			this.name = app_info.get_display_name();
 			this.description = app_info.get_description() ?? name;
 			this.exec = app_info.get_commandline();
@@ -126,9 +129,11 @@ namespace Budgie {
 			return parsed;
 		}
 
-		public AppLaunchContext create_launch_context() {
-			// Create a launch context and try to apply a GPU profile
-			var context = new AppLaunchContext();
+		/**
+		* Create a launch context carrying the activation token and this application's GPU profile.
+		*/
+		public AppLaunchContext create_launch_context(string? activation_token = null) {
+			var context = new LaunchContext(activation_token);
 
 			// Hook up our signals for rebroadcast
 			context.launched.connect((info, data) => {
@@ -144,27 +149,35 @@ namespace Budgie {
 			return context;
 		}
 
+		/**
+		* Launch this application through budgie-daemon's launcher service.
+		*
+		* Returns `true` if the service launched it, otherwise `false`.
+		*/
 		public bool launch() {
-			var context = create_launch_context();
-			return launch_with_context(context);
+			return LauncherClient.launch_desktop(this.desktop_path ?? this.desktop_id); // the path also finds desktop files outside the data dirs
 		}
 
 		/**
-		* Launch this application.
+		* Launch this application in this process, opening uris with it.
 		*
 		* Returns `true` if the application launched successfully,
 		* otherwise `false`.
 		*/
-		public bool launch_with_context(AppLaunchContext context) {
+		public bool launch_with_context(AppLaunchContext context, string[] uris = {}) {
 			try {
-				var info = new DesktopAppInfo(this.desktop_id);
-				var cmd  = info.get_commandline();
+				var cmd = this.app_info.get_commandline();
 
 				string[] parsed_args;
 				GLib.Shell.parse_argv(cmd, out parsed_args);
 
 				if (parsed_args.length == 0 || parsed_args[0] != "pkexec") {
-					new DesktopAppInfo(this.desktop_id).launch(null, context);
+					var uri_list = new List<string>();
+					foreach (unowned string uri in uris) {
+						uri_list.append(uri);
+					}
+
+					this.app_info.launch_uris(uri_list, context);
 					return true;
 				}
 
@@ -196,17 +209,25 @@ namespace Budgie {
 				if (wayland_display != null && wayland_display.length > 0) {
 					argv += "WAYLAND_DISPLAY=%s".printf(wayland_display);
 				}
+
 				if (xdg_runtime_dir != null && xdg_runtime_dir.length > 0) {
 					argv += "XDG_RUNTIME_DIR=%s".printf(xdg_runtime_dir);
 				}
 
-				// Append original executable + its arguments
+				var budgie_context = context as LaunchContext;
+				if (budgie_context != null && budgie_context.activation_token != null) { // pkexec strips it from the environment too, so the window can take focus
+					argv += "XDG_ACTIVATION_TOKEN=%s".printf(budgie_context.activation_token);
+				}
+
+				// Append original executable + its arguments, with field codes expanded
 				for (int orig = pkexec_options; orig < parsed_args.length; orig++) {
-					argv += parsed_args[orig];
+					foreach (unowned string arg in expand_field_code(parsed_args[orig], uris)) {
+						argv += arg;
+					}
 				}
 
 				// spawn asyncronously the re-made commandline
-				string[] envv = GLib.Environ.get();
+				string[] envv = context.get_environment();
 				Pid child_pid;
 
 				GLib.Process.spawn_async(
@@ -231,19 +252,56 @@ namespace Budgie {
 		}
 
 		/**
-		* Launch this application with the given action.
+		* The arguments an Exec argument expands to, for the pkexec path that spawns without GIO.
+		*
+		* %f and %u take the first of uris, %F and %U all of them, and the other field codes
+		* are dropped. Field codes: https://specifications.freedesktop.org/desktop-entry-spec/latest/exec-variables.html
 		*/
-		public void launch_action(string action) {
-			var context = create_launch_context();
+		private static string[] expand_field_code(string arg, string[] uris) {
+			switch (arg) {
+				case "%u":
+					return uris.length > 0 ? new string[] { uris[0] } : new string[] {};
+				case "%U":
+					return uris;
+				case "%f":
+					return uris.length > 0 ? new string[] { uri_to_path(uris[0]) } : new string[] {};
+				case "%F":
+					string[] paths = {};
+					foreach (unowned string uri in uris) {
+						paths += uri_to_path(uri);
+					}
 
-			launch_action_with_context(action, context);
+					return paths;
+				default:
+					break;
+			}
+
+			if (arg.length == 2 && arg[0] == '%' && arg[1] != '%') { // %i, %c, %k and deprecated codes carry nothing pkexec can pass on
+				return {};
+			}
+
+			return { arg.replace("%%", "%") }; // "%%" is an escaped literal "%"
 		}
 
 		/**
-		* Launch this application with the given action and launch context.
+		* The local path for a file URI, or the URI itself when it has no local path.
+		*/
+		private static string uri_to_path(string uri) {
+			return File.new_for_uri(uri).get_path() ?? uri;
+		}
+
+		/**
+		* Launch this application with the given action through budgie-daemon's launcher service.
+		*/
+		public void launch_action(string action) {
+			LauncherClient.launch_action(this.desktop_path ?? this.desktop_id, action); // the path also finds desktop files outside the data dirs
+		}
+
+		/**
+		* Launch this application with the given action and launch context, in this process.
 		*/
 		public void launch_action_with_context(string action, AppLaunchContext context) {
-			new DesktopAppInfo(this.desktop_id).launch_action(action, context);
+			this.app_info.launch_action(action, context);
 		}
 	}
 }

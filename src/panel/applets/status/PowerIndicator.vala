@@ -350,16 +350,7 @@ public class PowerIndicator : Gtk.Bin {
 
 	void open_power_settings() {
 		popover.hide();
-
-		var app_info = new DesktopAppInfo("budgie-power-panel.desktop");
-
-		if (app_info == null) return;
-
-		try {
-			app_info.launch(null, null);
-		} catch (Error e) {
-			message("Unable to launch gnome-power-panel.desktop: %s", e.message);
-		}
+		Budgie.LauncherClient.launch_desktop("budgie-power-panel.desktop");
 	}
 
 	/**

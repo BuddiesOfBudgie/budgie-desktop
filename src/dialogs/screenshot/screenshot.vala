@@ -981,11 +981,7 @@ namespace Budgie {
 		private void open_indefaultapp(string path) {
 			File file = File.new_for_path(path);
 			if (file.query_exists()) {
-				try {
-					AppInfo.launch_default_for_uri(file.get_uri(), null);
-				} catch (Error e) {
-					warning("Unable to launch %s", path);
-				}
+				Budgie.LauncherClient.launch_uris({ file.get_uri() });
 			}
 		}
 

@@ -359,8 +359,6 @@ namespace Budgie {
 					}
 
 					var button = new LauncherButton(a);
-					button.application.launched.connect(this.on_launched);
-					button.application.launch_failed.connect(this.on_launch_failed);
 
 					// Add the button if one hasn't already been created
 					// for this application
@@ -389,14 +387,20 @@ namespace Budgie {
 				this.wanted_dbus_id = string.joinv(".desktop", splits[0:splits.length-1]);
 			}
 
-			if (app.launch()) {
-				this.check_dbus_name();
-				/* Some apps are slow to open so hide and quit when they're done */
-				this.hide();
-			} else {
+			if (!app.launch()) {
 				warning("Failed to launch application '%s'", app.name);
 				this.application.quit();
+				return;
 			}
+
+			if (!app.dbus_activatable) { // no bus name to wait for, the launch is done
+				this.application.quit();
+				return;
+			}
+
+			this.check_dbus_name();
+			/* Some apps are slow to open so hide and quit when they're done */
+			this.hide();
 		}
 
 		/**
@@ -526,47 +530,6 @@ namespace Budgie {
 			}
 			return Gdk.EVENT_PROPAGATE;
 		}
-
-		/**
-		* Handle startup notification, mark it done, quit
-		* We may not get the ID but we'll be told it's launched
-		*/
-		private void on_launched(AppInfo info, Variant v) {
-			debug("on_launched called");
-			Variant? elem;
-
-			var iter = v.iterator();
-
-			while ((elem = iter.next_value()) != null) {
-				string? key = null;
-				Variant? val = null;
-
-				elem.get("{sv}", out key, out val);
-
-				if (key == null) {
-					continue;
-				}
-
-				if (!val.is_of_type(VariantType.STRING)) {
-					continue;
-				}
-
-				if (key != "startup-notification-id") {
-					continue;
-				}
-				get_display().notify_startup_complete(val.get_string());
-			}
-			this.application.quit();
-		}
-
-		/**
-		* Set the ID if it exists, quit regardless
-		*/
-		private void on_launch_failed(string id) {
-			get_display().notify_startup_complete(id);
-			this.application.quit();
-		}
-
 
 		void on_name_owner_changed(string? n, string? o, string? ne) {
 			if (o == "") {
