@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="budgie-desktop">
+	<schema path="/org/buddiesofbudgie/budgie-daemon/" id="org.buddiesofbudgie.budgie-daemon">
+		<key type="b" name="show-osd">
+			<default>true</default>
+			<summary>Show on-screen display</summary>
+			<description>Show the on-screen display overlay for volume, brightness and lock-key changes</description>
+		</key>
+	</schema>
+</schemalist>
