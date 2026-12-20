@@ -229,7 +229,7 @@ namespace Budgie.Notifications {
 				} else if (this.notification.app_info != null && !has_actions) {
 					// Try to launch the application that generated the notification
 					try {
-						notification.app_info.launch(null, null);
+						LauncherService.launch_app(notification.app_info, {}, null);
 					} catch (Error e) {
 						critical("Unable to launch app: %s", e.message);
 					}

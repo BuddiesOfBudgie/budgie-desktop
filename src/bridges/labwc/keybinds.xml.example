@@ -63,7 +63,7 @@
 	</keybind>
 	<keybind bridge="plugins.media-keys/help" />
 	<keybind bridge="plugins.media-keys/www">
-		<action name="Execute" command="xdg-open about:blank" />
+		<action name="Execute" command="budgie-launch --uri-scheme https" />
 	</keybind>
 	<keybind bridge="plugins.media-keys/search" />
 	<keybind bridge="plugins.media-keys/control-center">
@@ -71,7 +71,7 @@
 	</keybind>
 	<keybind bridge="plugins.media-keys/eject" />
 	<keybind bridge="plugins.media-keys/media">
-		<action name="Execute" command="bash -c 'gtk-launch $(xdg-mime query default audio/mpeg)'" />
+		<action name="Execute" command="budgie-launch --content-type audio/mpeg" />
 	</keybind>
 	<keybind bridge="plugins.media-keys/mic-mute">
 		<action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle" />

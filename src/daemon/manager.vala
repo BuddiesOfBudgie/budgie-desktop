@@ -44,6 +44,9 @@ namespace Budgie {
 		/* Keyboard layout proxy: applet -> daemon -> compositor bridges */
 		Budgie.KeyboardLayoutManager? keyboard_layout_manager;
 
+		/* Application launcher for the whole desktop */
+		Budgie.LauncherService? launcher_service;
+
 		/**
 		* Construct a new ServiceManager and initialiase appropriately
 		*/
@@ -92,6 +95,9 @@ namespace Budgie {
 			// Keyboard layout proxy: lets the keyboard layout applet request changes
 			keyboard_layout_manager = new Budgie.KeyboardLayoutManager();
 			keyboard_layout_manager.setup_dbus(replace);
+
+			launcher_service = new Budgie.LauncherService();
+			launcher_service.setup_dbus(replace);
 		}
 
 		/**

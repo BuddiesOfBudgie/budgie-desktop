@@ -45,9 +45,11 @@ applet_placesindicator_sources = [
 
 applet_placesindicator_deps = [
     libpanelplugin_vapi,
+    dep_giounix,
     dep_gtk3,
     dep_peas,
     link_libpanelplugin,
+    link_libbudgieprivate,
 ]
 
 budgie_pot_targets += shared_library(

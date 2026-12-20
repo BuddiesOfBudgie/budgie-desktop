@@ -168,16 +168,7 @@ public class ClockApplet : Budgie.Applet {
 
 	void on_date_activate() {
 		this.popover.hide();
-		var app_info = new DesktopAppInfo("budgie-datetime-panel.desktop");
-
-		if (app_info == null) {
-			return;
-		}
-		try {
-			app_info.launch(null, null);
-		} catch (Error e) {
-			message("Unable to launch budgie-datetime-panel.desktop: %s", e.message);
-		}
+		Budgie.LauncherClient.launch_desktop("budgie-datetime-panel.desktop");
 	}
 
 	public override void update_popovers(Budgie.PopoverManager? manager) {

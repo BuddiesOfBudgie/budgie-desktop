@@ -102,15 +102,8 @@ public abstract class ListItem : Gtk.Box {
 			return;
 		}
 
-		AppLaunchContext launch_context = Gdk.Display.get_default().get_app_launch_context();
-		List<File> file_list = new List<File>();
-		file_list.append(root);
-
-		try {
-			AppInfo.get_default_for_type("inode/directory", true).launch(file_list, launch_context);
+		if (Budgie.LauncherClient.launch_default_for_type("inode/directory", { root.get_uri() })) {
 			close_popover();
-		} catch (Error e) {
-			warning(e.message);
 		}
 	}
 

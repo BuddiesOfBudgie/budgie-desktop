@@ -20,10 +20,23 @@ link_libbudgiempris = declare_dependency(
 
 # libbudgieprivate provides a private ABI for Raven + Panel
 
+# Also compiled into budgie-launch, which talks to the launcher service without libbudgieprivate
+launcher_dbus_sources = files('launcher/dbus.vala')
+init_sources = files(
+    'init/init.vala',
+    'init/init-system.vala',
+    'init/noop.vala',
+    'init/systemd.vala',
+)
+
 libbudgieprivate_sources = [
+    init_sources,
+    launcher_dbus_sources,
     'animation.vala',
     'application.vala',
     'applicationactionlist.vala',
+    'launcher/client.vala',
+    'launcher/context.vala',
     'toplevel.vala',
     'shadow.vala',
     'manager.vala',
